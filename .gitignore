@@ -1,0 +1,27 @@
+# Build artifacts
+build/
+Debug/
+Release/
+
+# Compiled output
+*.exe
+*.out
+*.o
+*.obj
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*~
+*.sublime-*
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
