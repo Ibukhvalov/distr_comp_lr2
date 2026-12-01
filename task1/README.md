@@ -14,53 +14,33 @@ Example:
 ./build/program 4 5000000
 ```
 
-## Algorithm
+## Problem
 
-Random points are sampled uniformly from the square $[-1, 1] \times [-1, 1]$.
-Points falling inside the unit circle $x^2 + y^2 \leq 1$ are counted. The ratio
-$\text{hits} / \text{total}$ approaches $\pi / 4$ as the number of samples grows, so:
+Estimate π by sampling random points uniformly from $[-1, 1] \times [-1, 1]$.
+Points inside the unit circle $x^2 + y^2 \leq 1$ are counted:
 
 $$\pi \approx 4 \times \frac{\text{hits}}{\text{total}}$$
 
-### Parallelization with OpenMP
+The method converges as $O(1/\sqrt{n})$.
+
+## Solution
+
+### OpenMP parallelization
 
 Each thread maintains a private PRNG state (`my_rand` LCG) initialized
-with `seed = thread_num + 1`. The loop over points is divided among
-threads with `#pragma omp for reduction(+:total_hits)`. Each thread
-accumulates its hit count in a private variable; OpenMP's reduction
-clause atomically sums them at the end.
+with `seed = thread_num + 1`. The loop is parallelized with
+`#pragma omp for reduction(+:total_hits)`. Each thread accumulates hits
+in a private variable; OpenMP's reduction clause atomically sums them at
+the end — only one atomic per thread, not per iteration.
 
-No arrays are allocated — only per-thread stack variables (seed, hit
-counter). Memory usage is $O(1)$.
+No shared state, no arrays. Memory usage: $O(1)$.
 
-### Error analysis
+## Benchmarks
 
-The output includes:
-
-| Field | Meaning |
-|-------|---------|
-| Estimated π | $4 \times \frac{\text{hits}}{\text{total}}$ |
-| Actual π | 3.141592653589793 |
-| Absolute error | $|\,\text{estimate} - \text{actual}\,|$ |
-| Statistical error | $4 \times \sqrt{\frac{\hat{p}(1-\hat{p})}{n-1}}$ — the $1\sigma$ uncertainty from the sample |
-| Error / sigma | How many standard deviations the actual error is from zero |
-| Correct decimals | $-\log_{10}(|\,\text{error}\,|)$ — approximate number of matching decimal digits |
-
-## Performance measurements
-
+**Hardware:** AMD Ryzen 7 9800X3D (8 cores), WSL2, GCC 13.3.0, `-O2 -fopenmp`
 **Date:** 30 November 2026
-**CPU:** AMD Ryzen 7 9800X3D (8 physical cores, 16 logical processors)
-**OS:** WSL2, Linux 6.6.87.2
-**Compiler:** GCC 13.3.0, `-O2 -fopenmp`
 
-Each combination of thread count and point count was measured over 5
-runs following 1 warm-up run. Wall-clock time was measured with Python's
-`time.perf_counter()` from process start to exit, including startup,
-computation, and output.
-
-### Raw data
-
-Saved in [`benchmark.csv`](benchmark.csv).
+Methodology: 1 warm-up + 5 measured runs per configuration.
 
 ### Mean times (seconds)
 
@@ -92,14 +72,10 @@ Saved in [`benchmark.csv`](benchmark.csv).
 | 5,000,000             | 100%  | 94%   | 77%   | 56%   |
 | 10,000,000            | 100%  | 95%   | 85%   | 67%   |
 
-## Conclusions
+### Conclusions
 
-- The Monte Carlo method converges as $O(1/\sqrt{n})$: each $100\times$ increase in
-  points yields roughly one additional correct decimal digit.
-- For small point counts (100K), thread overhead dominates — speedup is
-  near $1\times$ and efficiency is poor.
-- At 10M points, speedup reaches $5.37\times$ on 8 threads (67% efficiency),
-  showing good scaling for an embarrassingly parallel workload.
-- The WSL2 environment adds minor variability, but the error/sigma ratio
-  stays consistently under 2 across all runs, confirming the PRNG and
-  reduction behave correctly.
+- At small point counts (100K), thread overhead dominates — speedup near $1\times$.
+- At 10M points, speedup reaches $5.37\times$ on 8 threads (67% efficiency).
+- Error/sigma ratio stays under 2 across all runs, confirming correct PRNG behavior.
+
+Raw data: [`benchmark.csv`](benchmark.csv).
